@@ -1,4 +1,4 @@
-package co.com.bancolombia.config;
+package co.com.crediya.config;
 
 import org.reactivecommons.utils.ObjectMapper;
 import org.reactivecommons.utils.ObjectMapperImp;
