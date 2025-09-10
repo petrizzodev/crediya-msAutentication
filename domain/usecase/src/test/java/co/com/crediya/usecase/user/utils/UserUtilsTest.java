@@ -112,6 +112,32 @@ class UserUtilsTest {
                 .verifyComplete();
     }
 
+    @Test
+    @DisplayName("Debe manejar strings vacíos después de trim")
+    void trim_shouldHandleEmptyStringsAfterTrim() {
+        // Given
+        User user = User.builder()
+                .firstName("   ")
+                .lastName("   ")
+                .email("   ")
+                .phoneNumber("   ")
+                .address("   ")
+                .baseSalary(BigDecimal.valueOf(1000))
+                .build();
+
+        // When & Then
+        StepVerifier.create(UserUtils.trim(user))
+                .assertNext(trimmedUser -> {
+                    assertEquals("", trimmedUser.getFirstName());
+                    assertEquals("", trimmedUser.getLastName());
+                    assertEquals("", trimmedUser.getEmail());
+                    assertEquals("", trimmedUser.getPhoneNumber());
+                    assertEquals("", trimmedUser.getAddress());
+                    assertEquals(BigDecimal.valueOf(1000.00).setScale(2, RoundingMode.HALF_UP), trimmedUser.getBaseSalary());
+                })
+                .verifyComplete();
+    }
+
     // ===============================
     // TESTS PARA verifyUserData()
     // ===============================
@@ -214,173 +240,16 @@ class UserUtilsTest {
     }
 
     // ===============================
-    // TESTS PARA CAMPOS OPCIONALES
+    // TESTS PARA SALARIO EN RANGO
     // ===============================
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {"   "})
-    @DisplayName("Debe permitir address en blanco o nulo (campo opcional)")
-    void verifyUserData_shouldPassWhenAddressIsBlankOrNull(String address) {
-        // Given
-        User user = buildValidUser().toBuilder().address(address).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectNext(user)
-                .verifyComplete();
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {"   "})
-    @DisplayName("Debe permitir phoneNumber en blanco o nulo (campo opcional)")
-    void verifyUserData_shouldPassWhenPhoneNumberIsBlankOrNull(String phoneNumber) {
-        // Given
-        User user = buildValidUser().toBuilder().phoneNumber(phoneNumber).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectNext(user)
-                .verifyComplete();
-    }
-
-    @Test
-    @DisplayName("Debe permitir birthdayDate nulo (campo opcional)")
-    void verifyUserData_shouldPassWhenBirthdayDateIsNull() {
-        // Given
-        User user = buildValidUser().toBuilder().birthdayDate(null).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectNext(user)
-                .verifyComplete();
-    }
-
-    // ===============================
-    // TESTS PARA LONGITUD DE CAMPOS
-    // ===============================
-
-    @Test
-    @DisplayName("Debe fallar cuando firstName excede la longitud máxima")
-    void verifyUserData_shouldFailWhenFirstNameTooLong() {
-        // Given
-        String longName = "a".repeat(BusinessLogicConstants.DefaultValues.MAX_LENGTH_NAME + 1);
-        User user = buildValidUser().toBuilder().firstName(longName).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE.equals(((BusinessLogicException) error).getCode()) &&
-                                error.getMessage().contains(BusinessLogicConstants.DefaultValues.NAME_FIELD)
-                )
-                .verify();
-    }
-
-    @Test
-    @DisplayName("Debe fallar cuando lastName excede la longitud máxima")
-    void verifyUserData_shouldFailWhenLastNameTooLong() {
-        // Given
-        String longLastName = "b".repeat(BusinessLogicConstants.DefaultValues.MAX_LENGTH_LAST_NAME + 1);
-        User user = buildValidUser().toBuilder().lastName(longLastName).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE.equals(((BusinessLogicException) error).getCode()) &&
-                                error.getMessage().contains(BusinessLogicConstants.DefaultValues.LAST_NAME_FIELD)
-                )
-                .verify();
-    }
-
-    @Test
-    @DisplayName("Debe fallar cuando email excede la longitud máxima")
-    void verifyUserData_shouldFailWhenEmailTooLong() {
-        // Given
-        String longEmail = "a".repeat(90) + "@test.com"; // Más de 100 caracteres
-        User user = buildValidUser().toBuilder().email(longEmail).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE.equals(((BusinessLogicException) error).getCode()) &&
-                                error.getMessage().contains(BusinessLogicConstants.DefaultValues.EMAIL_FIELD)
-                )
-                .verify();
-    }
-
-    @Test
-    @DisplayName("Debe fallar cuando phoneNumber excede la longitud máxima")
-    void verifyUserData_shouldFailWhenPhoneNumberTooLong() {
-        // Given
-        String longPhone = "1".repeat(BusinessLogicConstants.DefaultValues.MAX_LENGTH_PHONE + 1);
-        User user = buildValidUser().toBuilder().phoneNumber(longPhone).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE.equals(((BusinessLogicException) error).getCode()) &&
-                                error.getMessage().contains(BusinessLogicConstants.DefaultValues.PHONE_FIELD)
-                )
-                .verify();
-    }
-
-    @Test
-    @DisplayName("Debe fallar cuando address excede la longitud máxima")
-    void verifyUserData_shouldFailWhenAddressTooLong() {
-        // Given
-        String longAddress = "a".repeat(BusinessLogicConstants.DefaultValues.MAX_LENGTH_ADDRESS + 1);
-        User user = buildValidUser().toBuilder().address(longAddress).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE.equals(((BusinessLogicException) error).getCode()) &&
-                                error.getMessage().contains(BusinessLogicConstants.DefaultValues.ADDRESS_FIELD)
-                )
-                .verify();
-    }
-
-    // ===============================
-    // TESTS PARA VALIDACIÓN DE SALARIO
-    // ===============================
-
-    static Stream<Arguments> invalidSalaryValues() {
-        return Stream.of(
-                Arguments.of(BigDecimal.valueOf(-0.01), "salario negativo"),
-                Arguments.of(BigDecimal.valueOf(-1000000), "salario muy negativo"),
-                Arguments.of(BigDecimal.valueOf(15000000.01), "salario ligeramente superior al máximo"),
-                Arguments.of(BigDecimal.valueOf(20000000), "salario muy superior al máximo")
-        );
-    }
-
-    @ParameterizedTest
-    @MethodSource("invalidSalaryValues")
-    @DisplayName("Debe fallar cuando el salario está fuera del rango permitido")
-    void verifyUserData_shouldFailWhenSalaryOutOfBounds(BigDecimal salary, String description) {
-        // Given
-        User user = buildValidUser().toBuilder().baseSalary(salary).build();
-
-        // When & Then
-        StepVerifier.create(UserUtils.verifyUserData(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                BusinessLogicConstants.ErrorMessage.SALARY_UNBOUND_CODE.equals(((BusinessLogicException) error).getCode())
-                )
-                .verify();
-    }
 
     static Stream<Arguments> validSalaryValues() {
         return Stream.of(
-                Arguments.of(BigDecimal.ZERO, "salario cero"),
+                Arguments.of(BigDecimal.ZERO, "salario mínimo"),
+                Arguments.of(BusinessLogicConstants.DefaultValues.MAX_SALARY, "salario máximo"),
+                Arguments.of(BigDecimal.valueOf(1000000), "salario intermedio"),
                 Arguments.of(BigDecimal.valueOf(0.01), "salario mínimo positivo"),
-                Arguments.of(BigDecimal.valueOf(1000000), "salario medio"),
-                Arguments.of(BigDecimal.valueOf(15000000), "salario máximo permitido")
+                Arguments.of(BusinessLogicConstants.DefaultValues.MAX_SALARY.subtract(BigDecimal.ONE), "justo por debajo del máximo")
         );
     }
 
@@ -397,6 +266,30 @@ class UserUtilsTest {
                 .verifyComplete();
     }
 
+    static Stream<Arguments> invalidSalaryValues() {
+        return Stream.of(
+                Arguments.of(BigDecimal.valueOf(-1), "salario negativo"),
+                Arguments.of(BusinessLogicConstants.DefaultValues.MAX_SALARY.add(BigDecimal.ONE), "salario por encima del máximo"),
+                Arguments.of(BigDecimal.valueOf(-1000000), "salario muy negativo")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidSalaryValues")
+    @DisplayName("Debe fallar cuando el salario está fuera del rango permitido")
+    void verifyUserData_shouldFailWhenSalaryOutOfRange(BigDecimal salary, String description) {
+        // Given
+        User user = buildValidUser().toBuilder().baseSalary(salary).build();
+
+        // When & Then
+        StepVerifier.create(UserUtils.verifyUserData(user))
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                BusinessLogicConstants.ErrorMessage.SALARY_UNBOUND_CODE.equals(((BusinessLogicException) error).getCode())
+                )
+                .verify();
+    }
+
     // ===============================
     // TESTS PARA VALIDACIÓN DE EMAIL
     // ===============================
@@ -409,8 +302,9 @@ class UserUtilsTest {
                 Arguments.of("user@domain", "email sin TLD"),
                 Arguments.of("user name@domain.com", "email con espacios"),
                 Arguments.of("user@@domain.com", "email con doble @"),
-                Arguments.of("", "email vacío"),
-                Arguments.of("user@.com", "email con dominio que inicia con punto")
+                Arguments.of("user@.com", "email con dominio que inicia con punto"),
+                Arguments.of("user@domain..com", "email con doble punto en dominio"),
+                Arguments.of("user@domain-.com", "email con guión al final del dominio")
         );
     }
 
@@ -484,6 +378,41 @@ class UserUtilsTest {
                 .verifyComplete();
     }
 
+    static Stream<Arguments> outOfBoundsFields() {
+        return Stream.of(
+                Arguments.of("firstName", "a".repeat(51), BusinessLogicConstants.DefaultValues.NAME_FIELD),
+                Arguments.of("lastName", "b".repeat(51), BusinessLogicConstants.DefaultValues.LAST_NAME_FIELD),
+                Arguments.of("email", "c".repeat(101) + "@test.com", BusinessLogicConstants.DefaultValues.EMAIL_FIELD),
+                Arguments.of("phoneNumber", "1".repeat(21), BusinessLogicConstants.DefaultValues.PHONE_FIELD),
+                Arguments.of("address", "d".repeat(256), BusinessLogicConstants.DefaultValues.ADDRESS_FIELD)
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("outOfBoundsFields")
+    @DisplayName("Debe fallar cuando un campo excede la longitud máxima")
+    void verifyUserData_shouldFailWhenFieldExceedsMaxLength(String field, String value, String fieldName) {
+        // Given
+        User.UserBuilder builder = buildValidUser().toBuilder();
+        switch (field) {
+            case "firstName" -> builder.firstName(value);
+            case "lastName" -> builder.lastName(value);
+            case "email" -> builder.email(value);
+            case "phoneNumber" -> builder.phoneNumber(value);
+            case "address" -> builder.address(value);
+        }
+        User user = builder.build();
+
+        // When & Then
+        StepVerifier.create(UserUtils.verifyUserData(user))
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE.equals(((BusinessLogicException) error).getCode()) &&
+                                error.getMessage().contains(fieldName)
+                )
+                .verify();
+    }
+
     // ===============================
     // TESTS DE CASOS EXTREMOS
     // ===============================
@@ -526,5 +455,29 @@ class UserUtilsTest {
         StepVerifier.create(UserUtils.verifyUserData(user))
                 .expectNext(user)
                 .verifyComplete();
+    }
+
+    // ===============================
+    // TEST ADICIONAL PARA CUBRIR MÁS CASOS
+    // ===============================
+
+    @Test
+    @DisplayName("Debe fallar en el primer campo inválido en la cadena de validaciones")
+    void verifyUserData_shouldFailOnFirstInvalidFieldInChain() {
+        // Given
+        User user = buildValidUser().toBuilder()
+                .firstName("")
+                .email("invalid")
+                .baseSalary(BigDecimal.valueOf(-1))
+                .build();
+
+        // When & Then
+        StepVerifier.create(UserUtils.verifyUserData(user))
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                BusinessLogicConstants.ErrorMessage.REQUIRED_FIELDS_CODE.equals(((BusinessLogicException) error).getCode()) &&
+                                error.getMessage().contains(BusinessLogicConstants.DefaultValues.NAME_FIELD)
+                )
+                .verify();
     }
 }

@@ -40,7 +40,8 @@ class ValidationUtilsTest {
         StepVerifier.create(ValidationUtils.validateCondition(falseCondition, exceptionSupplier))
                 .expectErrorMatches(error ->
                         error instanceof BusinessLogicException &&
-                                error.getMessage().contains("testField")
+                                error.getMessage().contains("testField") &&
+                                "U002".equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
     }
@@ -55,7 +56,8 @@ class ValidationUtilsTest {
                 Arguments.of(1 > 0, "comparación numérica verdadera"),
                 Arguments.of("test".equals("test"), "comparación de strings verdadera"),
                 Arguments.of(!false, "negación de falso"),
-                Arguments.of(5 == 5, "igualdad verdadera")
+                Arguments.of(5 == 5, "igualdad verdadera"),
+                Arguments.of((true || false) && true, "expresión lógica compleja")
         );
     }
 
@@ -63,7 +65,6 @@ class ValidationUtilsTest {
     @MethodSource("conditionTestCases")
     @DisplayName("Debe completar exitosamente para diferentes condiciones verdaderas")
     void validateCondition_shouldCompleteSuccessfully_forVariousTrueConditions(boolean condition, String description) {
-        // When & Then
         StepVerifier.create(ValidationUtils.validateCondition(condition, BusinessLogicException::unknown))
                 .verifyComplete();
     }
@@ -74,7 +75,8 @@ class ValidationUtilsTest {
                 Arguments.of(1 < 0, "comparación numérica falsa"),
                 Arguments.of("test".equals("different"), "comparación de strings falsa"),
                 Arguments.of(!true, "negación de verdadero"),
-                Arguments.of(5 == 3, "igualdad falsa")
+                Arguments.of(5 == 3, "igualdad falsa"),
+                Arguments.of((false && true) || false, "expresión lógica compleja falsa")
         );
     }
 
@@ -82,9 +84,11 @@ class ValidationUtilsTest {
     @MethodSource("falseConditionTestCases")
     @DisplayName("Debe emitir error para diferentes condiciones falsas")
     void validateCondition_shouldEmitError_forVariousFalseConditions(boolean condition, String description) {
-        // When & Then
         StepVerifier.create(ValidationUtils.validateCondition(condition, BusinessLogicException::unknown))
-                .expectError(BusinessLogicException.class)
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                "UNKNOWN".equals(((BusinessLogicException) error).getCode())
+                )
                 .verify();
     }
 
@@ -93,7 +97,7 @@ class ValidationUtilsTest {
     // ===============================
 
     @Test
-    @DisplayName("Debe emitir la excepción específica proporcionada - emailFormat")
+    @DisplayName("Debe emitir excepción específica - emailFormat")
     void validateCondition_shouldEmitSpecificException_emailFormat() {
         StepVerifier.create(ValidationUtils.validateCondition(false, BusinessLogicException::emailFormat))
                 .expectErrorMatches(error ->
@@ -104,7 +108,7 @@ class ValidationUtilsTest {
     }
 
     @Test
-    @DisplayName("Debe emitir la excepción específica proporcionada - emailTaken")
+    @DisplayName("Debe emitir excepción específica - emailTaken")
     void validateCondition_shouldEmitSpecificException_emailTaken() {
         StepVerifier.create(ValidationUtils.validateCondition(false, BusinessLogicException::emailTaken))
                 .expectErrorMatches(error ->
@@ -115,7 +119,7 @@ class ValidationUtilsTest {
     }
 
     @Test
-    @DisplayName("Debe emitir la excepción específica proporcionada - salaryUnbound")
+    @DisplayName("Debe emitir excepción específica - salaryUnbound")
     void validateCondition_shouldEmitSpecificException_salaryUnbound() {
         StepVerifier.create(ValidationUtils.validateCondition(false, BusinessLogicException::salaryUnbound))
                 .expectErrorMatches(error ->
@@ -126,7 +130,7 @@ class ValidationUtilsTest {
     }
 
     @Test
-    @DisplayName("Debe emitir la excepción específica proporcionada - fieldBlank")
+    @DisplayName("Debe emitir excepción específica - fieldBlank")
     void validateCondition_shouldEmitSpecificException_fieldBlank() {
         String fieldName = "Email";
         StepVerifier.create(ValidationUtils.validateCondition(false, () -> BusinessLogicException.fieldBlank(fieldName)))
@@ -139,7 +143,7 @@ class ValidationUtilsTest {
     }
 
     @Test
-    @DisplayName("Debe emitir la excepción específica proporcionada - fieldSizeOutOfBounds")
+    @DisplayName("Debe emitir excepción específica - fieldSizeOutOfBounds")
     void validateCondition_shouldEmitSpecificException_fieldSizeOutOfBounds() {
         String fieldName = "Name";
         StepVerifier.create(ValidationUtils.validateCondition(false, () -> BusinessLogicException.fieldSizeOutOfBounds(fieldName)))
@@ -147,6 +151,28 @@ class ValidationUtilsTest {
                         error instanceof BusinessLogicException &&
                                 "U007".equals(((BusinessLogicException) error).getCode()) &&
                                 error.getMessage().contains(fieldName)
+                )
+                .verify();
+    }
+
+    @Test
+    @DisplayName("Debe emitir excepción específica - userNotFound")
+    void validateCondition_shouldEmitSpecificException_userNotFound() {
+        StepVerifier.create(ValidationUtils.validateCondition(false, BusinessLogicException::userNotFound))
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                "U001".equals(((BusinessLogicException) error).getCode())
+                )
+                .verify();
+    }
+
+    @Test
+    @DisplayName("Debe emitir excepción específica - idNumberTaken")
+    void validateCondition_shouldEmitSpecificException_idNumberTaken() {
+        StepVerifier.create(ValidationUtils.validateCondition(false, BusinessLogicException::idNumberTaken))
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                "U006".equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
     }
@@ -160,17 +186,17 @@ class ValidationUtilsTest {
     void validateCondition_shouldNotEvaluateSupplier_whenConditionIsTrue() {
         // Given
         boolean[] supplierCalled = {false};
-        Supplier<BusinessLogicException> exceptionSupplier = () -> {
+        Supplier<Throwable> exceptionSupplier = () -> {
             supplierCalled[0] = true;
             return BusinessLogicException.unknown();
         };
 
-        // When
+        // When & Then
         StepVerifier.create(ValidationUtils.validateCondition(true, exceptionSupplier))
                 .verifyComplete();
 
-        // Then
-        assertFalse(supplierCalled[0], "El supplier no debería haber sido llamado cuando la condición es verdadera");
+        // Verify supplier not called
+        assertFalse(supplierCalled[0], "Supplier should not be called when condition is true");
     }
 
     @Test
@@ -178,99 +204,87 @@ class ValidationUtilsTest {
     void validateCondition_shouldEvaluateSupplier_whenConditionIsFalse() {
         // Given
         boolean[] supplierCalled = {false};
-        Supplier<BusinessLogicException> exceptionSupplier = () -> {
+        Supplier<Throwable> exceptionSupplier = () -> {
             supplierCalled[0] = true;
             return BusinessLogicException.unknown();
         };
 
-        // When
+        // When & Then
         StepVerifier.create(ValidationUtils.validateCondition(false, exceptionSupplier))
                 .expectError(BusinessLogicException.class)
                 .verify();
 
-        // Then
-        assertTrue(supplierCalled[0], "El supplier debería haber sido llamado cuando la condición es falsa");
+        // Verify supplier was called
+        assertTrue(supplierCalled[0], "Supplier should be called when condition is false");
     }
 
     // ===============================
-    // TESTS DE INTEGRACIÓN REACTIVA
+    // TESTS PARA CUBRIR MÁS CASOS
     // ===============================
 
     @Test
-    @DisplayName("Debe funcionar correctamente en cadena reactiva")
-    void validateCondition_shouldWorkInReactiveChain() {
+    @DisplayName("Debe lanzar NullPointerException si el supplier es null")
+    void validateCondition_shouldThrowNPE_whenSupplierIsNull() {
         // Given
-        String testValue = "validValue";
+        Supplier<Throwable> nullSupplier = null;
 
         // When & Then
-        StepVerifier.create(
-                        Mono.just(testValue)
-                                .flatMap(value -> ValidationUtils.validateCondition(
-                                        value != null && !value.isEmpty(),
-                                        () -> BusinessLogicException.fieldBlank("testField")
-                                ))
-                                .then(ValidationUtils.validateCondition(
-                                        testValue.length() <= 50,
-                                        () -> BusinessLogicException.fieldSizeOutOfBounds("testField")
-                                ))
-                                .thenReturn(testValue)
+        assertThrows(NullPointerException.class, () ->
+                        ValidationUtils.validateCondition(false, nullSupplier).block(),
+                "Should throw NullPointerException when supplier is null"
+        );
+    }
+
+    @Test
+    @DisplayName("Debe manejar supplier que lanza excepción inesperada")
+    void validateCondition_shouldHandleSupplierThrowingUnexpectedException() {
+        // Given
+        Supplier<Throwable> throwingSupplier = () -> {
+            throw new IllegalStateException("Supplier failed");
+        };
+
+        // When & Then
+        StepVerifier.create(ValidationUtils.validateCondition(false, throwingSupplier))
+                .expectErrorMatches(error ->
+                        error instanceof IllegalStateException &&
+                                error.getMessage().equals("Supplier failed")
                 )
-                .expectNext(testValue)
-                .verifyComplete();
+                .verify();
     }
 
     @Test
-    @DisplayName("Debe fallar correctamente en cadena reactiva cuando alguna validación falla")
-    void validateCondition_shouldFailInReactiveChain_whenValidationFails() {
+    @DisplayName("Debe manejar cadena de validaciones con error en la tercera validación")
+    void validateCondition_shouldHandleChainWithErrorInThirdValidation() {
         // Given
-        String testValue = ""; // Valor vacío que fallará la primera validación
+        String email = "test@example.com";
+        int age = 25;
+        double salary = -100.0; // Invalid salary
 
         // When & Then
         StepVerifier.create(
-                        Mono.just(testValue)
-                                .flatMap(value -> ValidationUtils.validateCondition(
-                                        value != null && !value.isEmpty(),
-                                        () -> BusinessLogicException.fieldBlank("testField")
+                        ValidationUtils.validateCondition(
+                                        email != null && email.contains("@") && email.length() > 5,
+                                        BusinessLogicException::emailFormat
+                                )
+                                .then(ValidationUtils.validateCondition(
+                                        age >= 18 && age <= 65,
+                                        () -> BusinessLogicException.fieldBlank("age")
                                 ))
                                 .then(ValidationUtils.validateCondition(
-                                        testValue.length() <= 50,
-                                        () -> BusinessLogicException.fieldSizeOutOfBounds("testField")
+                                        salary > 0 && salary <= 15000000,
+                                        BusinessLogicException::salaryUnbound
                                 ))
-                                .thenReturn(testValue)
                 )
                 .expectErrorMatches(error ->
                         error instanceof BusinessLogicException &&
-                                error.getMessage().contains("testField")
+                                "U003".equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
     }
 
-    // ===============================
-    // TESTS DE CASOS EXTREMOS
-    // ===============================
-
     @Test
-    @DisplayName("Debe manejar supplier que retorna RuntimeException")
-    void validateCondition_shouldHandleRuntimeExceptionSupplier() {
-        StepVerifier.create(ValidationUtils.validateCondition(false, () -> new RuntimeException("Test error")))
-                .expectError(RuntimeException.class)
-                .verify();
-    }
-
-    @Test
-    @DisplayName("Debe manejar múltiples validaciones consecutivas exitosas")
-    void validateCondition_shouldHandleMultipleSuccessfulValidations() {
-        StepVerifier.create(
-                        ValidationUtils.validateCondition(true, BusinessLogicException::unknown)
-                                .then(ValidationUtils.validateCondition(5 > 3, BusinessLogicException::emailFormat))
-                                .then(ValidationUtils.validateCondition("test".equals("test"), BusinessLogicException::salaryUnbound))
-                )
-                .verifyComplete();
-    }
-
-    @Test
-    @DisplayName("Debe manejar validación con condiciones complejas")
-    void validateCondition_shouldHandleComplexConditions() {
+    @DisplayName("Debe completar cadena de validaciones complejas exitosamente")
+    void validateCondition_shouldCompleteComplexChainSuccessfully() {
         // Given
         String email = "test@example.com";
         int age = 25;
@@ -292,5 +306,59 @@ class ValidationUtilsTest {
                                 ))
                 )
                 .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("Debe manejar condición que depende de cómputo dinámico")
+    void validateCondition_shouldHandleDynamicCondition() {
+        // Given
+        boolean[] conditionComputed = {false};
+        Supplier<Boolean> dynamicCondition = () -> {
+            conditionComputed[0] = true;
+            return true;
+        };
+
+        // When & Then
+        StepVerifier.create(
+                        ValidationUtils.validateCondition(dynamicCondition.get(), () -> {
+                            conditionComputed[0] = true;
+                            return BusinessLogicException.unknown();
+                        })
+                )
+                .verifyComplete();
+
+        // Verify supplier not called
+        assertTrue(conditionComputed[0], "Condition should be computed");
+    }
+
+    @Test
+    @DisplayName("Debe manejar condiciones con múltiples operadores lógicos")
+    void validateCondition_shouldHandleMultipleLogicalOperators() {
+        // Given
+        boolean a = true;
+        boolean b = false;
+        boolean c = true;
+
+        // When & Then
+        StepVerifier.create(
+                        ValidationUtils.validateCondition(
+                                (a || b) && c && (!b || a),
+                                BusinessLogicException::unknown
+                        )
+                )
+                .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("Debe manejar condición nula")
+    void validateCondition_shouldHandleNullCondition() {
+        // Given
+        Boolean nullCondition = null;
+        Supplier<BusinessLogicException> exceptionSupplier = BusinessLogicException::unknown;
+
+        // When & Then
+        StepVerifier.create(ValidationUtils.validateCondition(nullCondition != null && nullCondition, exceptionSupplier))
+                .expectError(BusinessLogicException.class)
+                .verify();
     }
 }

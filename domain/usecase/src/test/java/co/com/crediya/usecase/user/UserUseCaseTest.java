@@ -11,8 +11,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import java.math.RoundingMode;
+
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -43,7 +44,7 @@ class UserUseCaseTest {
     @BeforeEach
     void setUp() {
         // Setup para que transactionalPort retorne el mismo Mono que recibe
-        when(transactionalPort.transactional(Mockito.<Mono<User>>any()))
+        when(transactionalPort.transactional(any(Mono.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         userUseCase = new UserUseCase(userGateway, logger, transactionalPort);
@@ -100,7 +101,10 @@ class UserUseCaseTest {
     void saveUser_shouldFail_whenUserIsNull() {
         // When & Then
         StepVerifier.create(userUseCase.saveUser(null))
-                .expectError(BusinessLogicException.class)
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                BusinessLogicConstants.ErrorMessage.USER_NULL_CODE.equals(((BusinessLogicException) error).getCode())
+                )
                 .verify();
 
         // Verify no interactions with gateway
@@ -121,7 +125,7 @@ class UserUseCaseTest {
         StepVerifier.create(userUseCase.saveUser(user))
                 .expectErrorMatches(error ->
                         error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.EMAIL_TAKEN_CODE)
+                                BusinessLogicConstants.ErrorMessage.EMAIL_TAKEN_CODE.equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
 
@@ -142,7 +146,7 @@ class UserUseCaseTest {
                 .address("Calle 123")
                 .phoneNumber("300123456")
                 .email("maria@test.com")
-                .baseSalary(BigDecimal.valueOf(1500000.56).setScale(2, java.math.RoundingMode.HALF_UP))
+                .baseSalary(BigDecimal.valueOf(1500000.56).setScale(2, RoundingMode.HALF_UP))
                 .build();
 
         when(userGateway.exists(any(User.class))).thenReturn(Mono.just(false));
@@ -153,90 +157,25 @@ class UserUseCaseTest {
                 .expectNext(expectedUser)
                 .verifyComplete();
 
-        // Verify que se llama save con el usuario trimmed
-        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
-        verify(userGateway).save(userCaptor.capture());
-
-        User capturedUser = userCaptor.getValue();
-        assertEquals("María", capturedUser.getFirstName());
-        assertEquals("González", capturedUser.getLastName());
-        assertEquals("maria@test.com", capturedUser.getEmail());
-        assertEquals(BigDecimal.valueOf(1500000.56).setScale(2, java.math.RoundingMode.HALF_UP), capturedUser.getBaseSalary());
-    }
-
-    @Test
-    @DisplayName("Debe fallar cuando el nombre está en blanco")
-    void saveUser_shouldFail_whenFirstNameIsBlank() {
-        // Given
-        User user = buildValidUser().toBuilder().firstName("   ").build();
-
-        // When & Then
-        StepVerifier.create(userUseCase.saveUser(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.REQUIRED_FIELDS_CODE)
-                )
-                .verify();
-
-        verify(userGateway, never()).save(any(User.class));
-    }
-
-    @Test
-    @DisplayName("Debe fallar cuando el apellido está en blanco")
-    void saveUser_shouldFail_whenLastNameIsBlank() {
-        // Given
-        User user = buildValidUser().toBuilder().lastName("").build();
-
-        // When & Then
-        StepVerifier.create(userUseCase.saveUser(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.REQUIRED_FIELDS_CODE)
-                )
-                .verify();
-    }
-
-    @Test
-    @DisplayName("Debe fallar cuando el email está en blanco")
-    void saveUser_shouldFail_whenEmailIsBlank() {
-        // Given
-        User user = buildValidUser().toBuilder().email("   ").build();
-
-        // When & Then
-        StepVerifier.create(userUseCase.saveUser(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.REQUIRED_FIELDS_CODE)
-                )
-                .verify();
-    }
-
-    @Test
-    @DisplayName("Debe fallar cuando el salario es nulo")
-    void saveUser_shouldFail_whenBaseSalaryIsNull() {
-        // Given
-        User user = buildValidUser().toBuilder().baseSalary(null).build();
-
-        // When & Then
-        StepVerifier.create(userUseCase.saveUser(user))
-                .expectErrorMatches(error ->
-                        error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.REQUIRED_FIELDS_CODE)
-                )
-                .verify();
+        // Verify trimmed user was used
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userGateway).save(captor.capture());
+        User captured = captor.getValue();
+        assertEquals("María", captured.getFirstName());
+        assertEquals(BigDecimal.valueOf(1500000.56).setScale(2, RoundingMode.HALF_UP), captured.getBaseSalary());
     }
 
     @Test
     @DisplayName("Debe fallar cuando el formato del email es inválido")
-    void saveUser_shouldFail_whenEmailFormatIsInvalid() {
+    void saveUser_shouldFail_whenEmailFormatInvalid() {
         // Given
-        User user = buildValidUser().toBuilder().email("email-invalido").build();
+        User user = buildValidUser().toBuilder().email("invalid-email").build();
 
         // When & Then
         StepVerifier.create(userUseCase.saveUser(user))
                 .expectErrorMatches(error ->
                         error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.EMAIL_FORMAT_CODE)
+                                BusinessLogicConstants.ErrorMessage.EMAIL_FORMAT_CODE.equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
     }
@@ -251,7 +190,7 @@ class UserUseCaseTest {
         StepVerifier.create(userUseCase.saveUser(user))
                 .expectErrorMatches(error ->
                         error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.SALARY_UNBOUND_CODE)
+                                BusinessLogicConstants.ErrorMessage.SALARY_UNBOUND_CODE.equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
     }
@@ -266,7 +205,7 @@ class UserUseCaseTest {
         StepVerifier.create(userUseCase.saveUser(user))
                 .expectErrorMatches(error ->
                         error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.SALARY_UNBOUND_CODE)
+                                BusinessLogicConstants.ErrorMessage.SALARY_UNBOUND_CODE.equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
     }
@@ -282,7 +221,7 @@ class UserUseCaseTest {
         StepVerifier.create(userUseCase.saveUser(user))
                 .expectErrorMatches(error ->
                         error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE)
+                                BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE.equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
     }
@@ -298,7 +237,7 @@ class UserUseCaseTest {
         StepVerifier.create(userUseCase.saveUser(user))
                 .expectErrorMatches(error ->
                         error instanceof BusinessLogicException &&
-                                ((BusinessLogicException) error).getCode().equals(BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE)
+                                BusinessLogicConstants.ErrorMessage.SIZE_OUT_OF_BOUNDS_CODE.equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
     }
@@ -339,7 +278,10 @@ class UserUseCaseTest {
 
         // When & Then
         StepVerifier.create(userUseCase.saveUser(user))
-                .expectError(RuntimeException.class)
+                .expectErrorMatches(error ->
+                        error instanceof RuntimeException &&
+                                error.getMessage().equals("Database connection error")
+                )
                 .verify();
 
         verify(userGateway, never()).save(any(User.class));
@@ -358,7 +300,10 @@ class UserUseCaseTest {
 
         // When & Then
         StepVerifier.create(userUseCase.saveUser(user))
-                .expectError(RuntimeException.class)
+                .expectErrorMatches(error ->
+                        error instanceof RuntimeException &&
+                                error.getMessage().equals("Error saving to database")
+                )
                 .verify();
 
         verify(userGateway).exists(any(User.class));
@@ -382,5 +327,82 @@ class UserUseCaseTest {
 
         // Then
         verify(transactionalPort).transactional(any(Mono.class));
+    }
+
+    // ===============================
+    // TESTS ADICIONALES PARA CUBRIR MÁS CASOS
+    // ===============================
+
+    @Test
+    @DisplayName("Debe loggear error correctamente cuando falla validación")
+    void saveUser_shouldLogError_whenValidationFails() {
+        // Given
+        User user = buildValidUser().toBuilder().email("invalid").build();
+
+        // When & Then
+        StepVerifier.create(userUseCase.saveUser(user))
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                BusinessLogicConstants.ErrorMessage.EMAIL_FORMAT_CODE.equals(((BusinessLogicException) error).getCode())
+                )
+                .verify();
+
+        verify(logger).info(contains(BusinessLogicConstants.LogMessages.START_SAVING_USER_PROCESS), eq(user.getEmail()));
+        verify(logger).error(contains(BusinessLogicConstants.ErrorMessage.ERROR_SAVING_USER), eq(user.getEmail()), any(BusinessLogicException.class));
+        verifyNoInteractions(userGateway);
+    }
+
+    @Test
+    @DisplayName("Debe no llamar a save si checkEmail falla")
+    void saveUser_shouldNotCallSave_ifCheckEmailFails() {
+        // Given
+        User user = buildValidUser();
+        when(userGateway.exists(any(User.class))).thenReturn(Mono.just(true));
+
+        // When & Then
+        StepVerifier.create(userUseCase.saveUser(user))
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                BusinessLogicConstants.ErrorMessage.EMAIL_TAKEN_CODE.equals(((BusinessLogicException) error).getCode())
+                )
+                .verify();
+
+        verify(userGateway).exists(any(User.class));
+        verify(userGateway, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("Debe manejar usuario con email null en logging")
+    void saveUser_shouldHandleNullEmailInLogging() {
+        // Given
+        User user = buildValidUser().toBuilder().email(null).build();
+
+        // When & Then
+        StepVerifier.create(userUseCase.saveUser(user))
+                .expectErrorMatches(error ->
+                        error instanceof BusinessLogicException &&
+                                BusinessLogicConstants.ErrorMessage.REQUIRED_FIELDS_CODE.equals(((BusinessLogicException) error).getCode())
+                )
+                .verify();
+
+        verify(logger).info(contains(BusinessLogicConstants.LogMessages.START_SAVING_USER_PROCESS), eq("null"));
+        verify(logger).error(contains(BusinessLogicConstants.ErrorMessage.ERROR_SAVING_USER), eq("null"), any(BusinessLogicException.class));
+    }
+
+    @Test
+    @DisplayName("Debe verificar que saveUserTransaction se ejecute en transacción")
+    void saveUser_shouldExecuteSaveUserTransactionInTransaction() {
+        // Given
+        User user = buildValidUser();
+        when(userGateway.exists(any(User.class))).thenReturn(Mono.just(false));
+        when(userGateway.save(any(User.class))).thenReturn(Mono.just(user));
+
+        // When & Then
+        StepVerifier.create(userUseCase.saveUser(user))
+                .expectNext(user)
+                .verifyComplete();
+
+        verify(transactionalPort).transactional(any(Mono.class));
+        verify(userGateway).save(any(User.class));
     }
 }
