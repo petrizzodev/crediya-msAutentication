@@ -36,7 +36,7 @@ public class UserUseCase {
 
     private Mono<User> saveUserTransaction(User user) {
         return checkEmail(user)
-                .then(userGateway.save(user));
+                .then(Mono.defer(() -> userGateway.save(user))); // ✅ se difiere la ejecución del save
     }
 
     private Mono<Void> checkEmail(User user) {

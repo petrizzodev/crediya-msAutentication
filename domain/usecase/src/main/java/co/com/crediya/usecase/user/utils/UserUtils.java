@@ -24,6 +24,10 @@ public class UserUtils {
     }
 
     public static Mono<User> verifyUserData(User user) {
+        if (user == null) {
+            return Mono.error(BusinessLogicException.userNull());
+        }
+
         return verifyUserBlankFields(user)
                 .then(Mono.defer(() -> verifyUserFieldsBounds(user)))
                 .then(Mono.defer(() -> verifyEmailFormat(user)))

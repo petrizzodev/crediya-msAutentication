@@ -4,7 +4,6 @@ import co.com.crediya.api.dto.UserRequestDTO;
 import co.com.crediya.api.dto.UserResponseDTO;
 import co.com.crediya.model.user.User;
 import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
 
 @Mapper(componentModel = "spring")
 public interface UserMapper {
