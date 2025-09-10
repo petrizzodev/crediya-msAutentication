@@ -93,7 +93,7 @@ class UserUseCaseTest {
         verify(userGateway).save(any(User.class));
         verify(transactionalPort).transactional(any(Mono.class));
         verify(logger).info(contains(BusinessLogicConstants.LogMessages.START_SAVING_USER_PROCESS), eq(validUser.getEmail()));
-        verify(logger).info(eq(BusinessLogicConstants.LogMessages.SAVED_USER));
+        verify(logger).info((BusinessLogicConstants.LogMessages.SAVED_USER));
     }
 
     @Test
