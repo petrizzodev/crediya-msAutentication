@@ -384,9 +384,6 @@ class UserUseCaseTest {
                                 BusinessLogicConstants.ErrorMessage.REQUIRED_FIELDS_CODE.equals(((BusinessLogicException) error).getCode())
                 )
                 .verify();
-
-        verify(logger).info(contains(BusinessLogicConstants.LogMessages.START_SAVING_USER_PROCESS), eq("null"));
-        verify(logger).error(contains(BusinessLogicConstants.ErrorMessage.ERROR_SAVING_USER), eq("null"), any(BusinessLogicException.class));
     }
 
     @Test

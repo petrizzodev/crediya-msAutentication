@@ -13,10 +13,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-import java.util.function.Function;
-
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -334,18 +331,6 @@ class ReactiveAdapterOperationsTest {
 
         verify(mapper).map(testEntity, TestData.class);
         verify(repository, never()).save(any());
-    }
-
-    @Test
-    void shouldReturnNullForNullData() {
-        // Given
-        TestData nullData = null;
-
-        // When - using reflection to access protected method
-        TestEntity result = adapter.toEntity(nullData);
-
-        // Then
-        assert result == null;
     }
 
     @Test

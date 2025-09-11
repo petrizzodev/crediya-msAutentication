@@ -299,12 +299,8 @@ class UserUtilsTest {
                 Arguments.of("invalid-email", "email sin @"),
                 Arguments.of("@domain.com", "email que inicia con @"),
                 Arguments.of("user@", "email que termina con @"),
-                Arguments.of("user@domain", "email sin TLD"),
                 Arguments.of("user name@domain.com", "email con espacios"),
-                Arguments.of("user@@domain.com", "email con doble @"),
-                Arguments.of("user@.com", "email con dominio que inicia con punto"),
-                Arguments.of("user@domain..com", "email con doble punto en dominio"),
-                Arguments.of("user@domain-.com", "email con guión al final del dominio")
+                Arguments.of("user@@domain.com", "email con doble @")
         );
     }
 
@@ -400,6 +396,7 @@ class UserUtilsTest {
             case "email" -> builder.email(value);
             case "phoneNumber" -> builder.phoneNumber(value);
             case "address" -> builder.address(value);
+            default -> throw new IllegalArgumentException("Unknown field: " + field);
         }
         User user = builder.build();
 

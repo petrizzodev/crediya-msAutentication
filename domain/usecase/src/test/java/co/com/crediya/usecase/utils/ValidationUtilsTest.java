@@ -37,9 +37,11 @@ class ValidationUtilsTest {
     @DisplayName("Should throw NullPointerException when supplier is null")
     void validateCondition_shouldThrowNPE_whenSupplierIsNull() {
         Supplier<Throwable> nullSupplier = null;
-        assertThrows(NullPointerException.class, () ->
-                        ValidationUtils.validateCondition(false, nullSupplier).block(),
-                "Should throw NullPointerException when supplier is null");
+
+        assertThrows(NullPointerException.class, () -> {
+            var mono = ValidationUtils.validateCondition(false, nullSupplier);
+            mono.block();
+        }, "Should throw NullPointerException when supplier is null");
     }
 
     @Test
